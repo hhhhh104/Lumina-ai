@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lumina AI - Generador de Imágenes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#09090b',
+                            800: '#121215',
+                            700: '#1c1c21',
+                            600: '#27272f',
+                        },
+                        brand: {
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            400: '#a78bfa',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Animación de pulso suave para el estado de carga */
+        @keyframes gradient-xy {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradient-xy 3s ease infinite;
+        }
+        /* Ocultar barra de desplazamiento en contenedores horizontales */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-dark-900 text-zinc-100 font-sans min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+    <!-- Barra de navegación superior -->
+    <header class="border-b border-zinc-800/80 bg-dark-800/50 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-brand-500/20">
+                    <i class="fa-solid fa-wand-magic-sparkles text-white text-sm" data-fallback="✦"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
+                        Lumina AI
+                    </h1>
+                    <p class="text-[11px] text-zinc-500 font-medium tracking-wider uppercase">Generador Visual</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+            
+            <!-- Panel de Controles (Izquierda) -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                
+                <!-- Tarjeta del Prompt -->
+                <div class="bg-dark-800 border border-zinc-800/80 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="promptInput" class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <i class="fa-solid fa-pen-nib text-brand-400" data-fallback="✎"></i>
+                            Describe tu imagen
+                        </label>
+                        <button type="button" id="randomPromptBtn" class="text-xs text-brand-400 hover:text-brand-300 font-medium flex items-center gap-1.5 transition-colors py-1 px-2 rounded-lg hover:bg-brand-500/10">
+                            <i class="fa-solid fa-dice" data-fallback="🎲"></i>
+                            Idea aleatoria
+                        </button>
+                    </div>
+                    
+                    <div class="relative">
+                        <textarea 
+                            id="promptInput" 
+                            rows="4" 
+                            class="w-full bg-dark-900 border border-zinc-700/80 rounded-xl p-3.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all resize-none"
+                            placeholder="Ej: Un astronauta montando un caballo cibernético en un desierto de neón al atardecer, estilo cinematográfico, 8k..."
+                        ></textarea>
+                        <button type="button" id="clearPromptBtn" title="Limpiar texto" class="absolute bottom-3 right-3 text-zinc-500 hover:text-zinc-300 text-xs p-1.5 rounded-lg bg-dark-800/80 hover:bg-zinc-700 transition-colors hidden">
+                            <i class="fa-solid fa-xmark" data-fallback="✕"></i>
+                        </button>
+                    </div>
+
+                    <!-- Selector de Estilo Artístico -->
+                    <div class="mt-5">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-2.5">
+                            Estilo Artístico
+                        </label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="styleSelector">
+                            <button type="button" data-style="" class="style-btn active-style text-left px-3 py-2.5 rounded-xl border text-xs font-medium transition-all flex items-center gap-2 border-brand-500 bg-brand-500/10 text-white">
+                                <i class="fa-solid fa-sparkles text-brand-400" data-fallback="✦"></i> Libre
+                            </button>
+                            <button type="button" data-style=", fotografía fotorrealista, iluminación cinematográfica, lente 85mm, ultra detallado, 8k" class="style-btn text-left px-3 py-2.5 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-camera" data-fallback="📷"></i> Fotografía
+                            </button>
+                            <button type="button" data-style=", arte digital vibrante, concepto artístico, tendencia en ArtStation, iluminación épica" class="style-btn text-left px-3 py-2.5 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-palette" data-fallback="🎨"></i> Arte Digital
+                            </button>
+                            <button type="button" data-style=", estilo anime japonés moderno, colores vivos, estudio Ghibli y Makoto Shinkai, alta calidad" class="style-btn text-left px-3 py-2.5 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-dragon" data-fallback="🐉"></i> Anime
+                            </button>
+                            <button type="button" data-style=", renderizado 3D estilo Pixar y Unreal Engine 5, texturas suaves, iluminación de estudio" class="style-btn text-left px-3 py-2.5 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-cube" data-fallback="🧊"></i> Render 3D
+                            </button>
+                            <button type="button" data-style=", estética cyberpunk futurista, luces de neón, lluvia nocturna, reflejos, atmósfera sci-fi" class="style-btn text-left px-3 py-2.5 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium transition-all flex items-center gap-2">
+                                <i class="fa-solid fa-robot" data-fallback="🤖"></i> Cyberpunk
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Imagen de Referencia / Edición (Opcional) -->
+                    <div class="mt-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-image text-brand-400" data-fallback="🖼"></i>
+                                <span>Foto base para editar <span class="text-[10px] font-normal lowercase text-zinc-500">(opcional)</span></span>
+                            </label>
+                            <button type="button" id="removeRefImageBtn" class="hidden text-xs text-red-400 hover:text-red-300 font-medium transition-colors flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can" data-fallback="🗑"></i> Quitar foto
+                            </button>
+                        </div>
+
+                        <!-- Zona de carga / arrastrar y soltar -->
+                        <div id="uploadDropzone" class="border-2 border-dashed border-zinc-700/80 hover:border-brand-500/70 bg-dark-900/40 hover:bg-dark-900/80 rounded-xl p-4 text-center cursor-pointer transition-all group">
+                            <input type="file" id="imageUploadInput" accept="image/png, image/jpeg, image/webp" class="hidden" />
+                            <div class="w-10 h-10 rounded-full bg-dark-800 border border-zinc-700/60 group-hover:border-brand-500/50 flex items-center justify-center mx-auto mb-2 text-zinc-400 group-hover:text-brand-400 transition-colors">
+                                <i class="fa-solid fa-cloud-arrow-up text-sm" data-fallback="⬆"></i>
+                            </div>
+                            <p class="text-xs font-medium text-zinc-300">Sube o arrastra una foto aquí</p>
+                            <p class="text-[11px] text-zinc-500 mt-0.5">PNG, JPG o WEBP para editar con IA</p>
+                        </div>
+
+                        <!-- Vista previa de la foto cargada -->
+                        <div id="refImagePreviewContainer" class="hidden relative rounded-xl overflow-hidden border border-brand-500/50 bg-dark-900 p-2 flex items-center gap-3">
+                            <img id="refImagePreview" src="" alt="Vista previa" class="w-16 h-16 object-cover rounded-lg border border-zinc-700" />
+                            <div class="flex-1 min-w-0">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-brand-500/20 text-brand-300 border border-brand-500/30 mb-1">
+                                    <i class="fa-solid fa-wand-magic" data-fallback="✦"></i> Modo Edición Activo
+                                </span>
+                                <p id="refImageName" class="text-xs text-zinc-300 truncate font-medium">imagen.png</p>
+                                <p class="text-[11px] text-zinc-500">Describe los cambios arriba</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selector de Relación de Aspecto -->
+                    <div class="mt-5">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 block mb-2.5">
+                            Formato / Proporción
+                        </label>
+                        <div class="grid grid-cols-3 gap-2.5" id="aspectSelector">
+                            <button type="button" data-aspect="1:1" class="aspect-btn active-aspect py-2 px-3 rounded-xl border border-brand-500 bg-brand-500/10 text-white text-xs font-medium flex flex-col items-center justify-center gap-1.5 transition-all">
+                                <span class="w-4 h-4 border-2 border-current rounded-sm"></span>
+                                Cuadrado (1:1)
+                            </button>
+                            <button type="button" data-aspect="16:9" class="aspect-btn py-2 px-3 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium flex flex-col items-center justify-center gap-1.5 transition-all">
+                                <span class="w-6 h-3.5 border-2 border-current rounded-sm"></span>
+                                Paisaje (16:9)
+                            </button>
+                            <button type="button" data-aspect="9:16" class="aspect-btn py-2 px-3 rounded-xl border border-zinc-800 bg-dark-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 text-xs font-medium flex flex-col items-center justify-center gap-1.5 transition-all">
+                                <span class="w-3.5 h-6 border-2 border-current rounded-sm"></span>
+                                Vertical (9:16)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botón Generar -->
+                    <button 
+                        type="button" 
+                        id="generateBtn" 
+                        class="mt-6 w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-brand-600 via-indigo-600 to-brand-600 animate-gradient hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <i class="fa-solid fa-wand-magic-sparkles" data-fallback="✦"></i>
+                        <span id="generateBtnText">Generar Imagen</span>
+                    </button>
+                </div>
+
+                <!-- Notificación de mensajes (Reemplazo de alert) -->
+                <div id="messageBox" class="hidden rounded-xl p-4 text-sm border flex items-start gap-3 transition-all">
+                    <i id="messageIcon" class="fa-solid fa-circle-info mt-0.5" data-fallback="ℹ"></i>
+                    <div class="flex-1">
+                        <p id="messageText" class="font-medium"></p>
+                    </div>
+                    <button type="button" onclick="hideMessage()" class="text-current opacity-70 hover:opacity-100">
+                        <i class="fa-solid fa-xmark" data-fallback="✕"></i>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Visor de Resultados e Historial (Derecha) -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Lienzo Principal -->
+                <div class="bg-dark-800 border border-zinc-800/80 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col items-center justify-center min-h-[380px] sm:min-h-[480px] relative overflow-hidden">
+                    
+                    <!-- Estado Inicial Vacío -->
+                    <div id="emptyState" class="text-center max-w-sm mx-auto py-12">
+                        <div class="w-16 h-16 rounded-2xl bg-dark-700/80 border border-zinc-700/50 flex items-center justify-center mx-auto mb-4 text-zinc-400">
+                            <i class="fa-regular fa-image text-2xl" data-fallback="🖼"></i>
+                        </div>
+                        <h3 class="text-base font-semibold text-zinc-200 mb-1.5">Tu lienzo está listo</h3>
+                        <p class="text-xs text-zinc-400 leading-relaxed">
+                            Escribe una descripción detallada a la izquierda, elige un estilo artístico y presiona "Generar Imagen" para dar vida a tus ideas.
+                        </p>
+                    </div>
+
+                    <!-- Estado de Carga -->
+                    <div id="loadingState" class="hidden flex-col items-center justify-center text-center py-12 z-10">
+                        <div class="relative w-20 h-20 mb-5">
+                            <div class="absolute inset-0 rounded-full border-4 border-brand-500/20"></div>
+                            <div class="absolute inset-0 rounded-full border-4 border-t-brand-500 animate-spin"></div>
+                            <div class="absolute inset-0 flex items-center justify-center text-brand-400">
+                                <i class="fa-solid fa-wand-magic-sparkles text-xl animate-pulse" data-fallback="✦"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-base font-semibold text-white mb-1">Creando tu obra maestra...</h3>
+                        <p class="text-xs text-zinc-400" id="loadingSubtext">Interpretando tu descripción con IA</p>
+                    </div>
+
+                    <!-- Contenedor de Imagen Generada -->
+                    <div id="resultContainer" class="hidden w-full flex-col items-center">
+                        <div class="relative group w-full flex justify-center bg-dark-900/50 rounded-xl overflow-hidden border border-zinc-800/80">
+                            <img id="generatedImage" src="" alt="Imagen generada por IA" class="max-h-[520px] w-auto object-contain rounded-lg shadow-2xl transition-transform duration-300 cursor-zoom-in" />
+                            
+                            <!-- Barra flotante superior en la imagen -->
+                            <div class="absolute top-3 right-3 flex items-center gap-2">
+                                <button type="button" id="editResultBtn" class="px-3 py-1.5 rounded-xl bg-dark-900/90 hover:bg-dark-800 text-brand-300 border border-brand-500/40 backdrop-blur-md text-xs font-medium flex items-center gap-1.5 shadow-lg transition-all">
+                                    <i class="fa-solid fa-pen-to-square" data-fallback="✎"></i>
+                                    <span>Editar</span>
+                                </button>
+                                <button type="button" id="copyPromptBtn" class="px-3 py-1.5 rounded-xl bg-dark-900/90 hover:bg-dark-800 text-zinc-200 border border-zinc-700/80 backdrop-blur-md text-xs font-medium flex items-center gap-1.5 shadow-lg transition-all">
+                                    <i class="fa-regular fa-copy" data-fallback="📋"></i>
+                                    <span>Prompt</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Botón único de Guardado / Compartir a Galería -->
+                        <div class="w-full mt-3 flex flex-col sm:flex-row gap-2">
+                            <button type="button" id="downloadBtn" class="flex-1 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 active:scale-95 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-brand-600/25 transition-all cursor-pointer">
+                                <i class="fa-solid fa-download" data-fallback="⬇"></i>
+                                <span>Descargar Imagen</span>
+                            </button>
+                            <button type="button" id="fullscreenBtn" class="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-100 border border-zinc-700 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer">
+                                <i class="fa-solid fa-expand" data-fallback="⛶"></i>
+                                <span>Pantalla Completa</span>
+                            </button>
+                        </div>
+                        
+                        <div class="w-full mt-3 pt-3 border-t border-zinc-800/80 flex items-start justify-between gap-4">
+                            <p id="usedPromptText" class="text-xs text-zinc-400 line-clamp-2 italic flex-1"></p>
+                            <span id="usedAspectBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 shrink-0">1:1</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Historial de Creaciones de la Sesión -->
+                <div id="historySection" class="hidden bg-dark-800 border border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-brand-400" data-fallback="🕒"></i>
+                            Creaciones recientes
+                        </h3>
+                        <span id="historyCount" class="text-xs text-zinc-500">0 imágenes</span>
+                    </div>
+                    <div id="historyGrid" class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                        <!-- Miniaturas generadas dinámicamente -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Pantalla Completa Limpia -->
+    <div id="fullscreenModal" class="hidden fixed inset-0 z-50 bg-black flex-col items-center justify-center p-2">
+        <button type="button" id="closeModalBtn" title="Cerrar" class="fixed top-4 right-4 z-50 w-10 h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-white border border-zinc-700 flex items-center justify-center transition-colors">
+            <i class="fa-solid fa-xmark" data-fallback="✕"></i>
+        </button>
+        <img id="fullscreenImage" src="" alt="Imagen en pantalla completa" class="max-h-[92vh] max-w-[96vw] object-contain rounded-lg select-all" />
+    </div>
+
+    <script>
+        // --- Estado de la Aplicación ---
+        const state = {
+            selectedStyle: "",
+            selectedAspect: "1:1",
+            isGenerating: false,
+            history: [],
+            referenceImage: null // { base64: string, mimeType: string, name: string }
+        };
+
+        // --- Prompts de ejemplo para inspiración ---
+        const samplePrompts = [
+            "Un zorro ártico con una bufanda roja tejido mirando las auroras boreales desde una colina nevada, ilustración mágica",
+            "Una cafetería acogedora dentro de un árbol gigante iluminada por luciérnagas al anochecer, estilo Studio Ghibli",
+            "Un retrato futurista de una mujer cyborg con detalles de porcelana y circuitos dorados, iluminación dramática de estudio",
+            "Una isla flotante con cascadas infinitas y templos antiguos bajo un cielo estrellado con dos lunas",
+            "Un gato samurai con armadura tradicional japonesa bajo una lluvia de pétalos de cerezo, arte conceptual épico",
+            "Un coche deportivo retro de los años 80 conduciendo por una autopista costera hacia un sol de neón"
+        ];
+
+        // --- Referencias al DOM ---
+        const promptInput = document.getElementById('promptInput');
+        const clearPromptBtn = document.getElementById('clearPromptBtn');
+        const randomPromptBtn = document.getElementById('randomPromptBtn');
+        const generateBtn = document.getElementById('generateBtn');
+        const generateBtnText = document.getElementById('generateBtnText');
+        const styleBtns = document.querySelectorAll('.style-btn');
+        const aspectBtns = document.querySelectorAll('.aspect-btn');
+        
+        // Referencias de carga/edición de imagen
+        const uploadDropzone = document.getElementById('uploadDropzone');
+        const imageUploadInput = document.getElementById('imageUploadInput');
+        const refImagePreviewContainer = document.getElementById('refImagePreviewContainer');
+        const refImagePreview = document.getElementById('refImagePreview');
+        const refImageName = document.getElementById('refImageName');
+        const removeRefImageBtn = document.getElementById('removeRefImageBtn');
+        const editResultBtn = document.getElementById('editResultBtn');
+
+        const emptyState = document.getElementById('emptyState');
+        const loadingState = document.getElementById('loadingState');
+        const loadingSubtext = document.getElementById('loadingSubtext');
+        const resultContainer = document.getElementById('resultContainer');
+        const generatedImage = document.getElementById('generatedImage');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const copyPromptBtn = document.getElementById('copyPromptBtn');
+        const usedPromptText = document.getElementById('usedPromptText');
+        const usedAspectBadge = document.getElementById('usedAspectBadge');
+        
+        const historySection = document.getElementById('historySection');
+        const historyGrid = document.getElementById('historyGrid');
+        const historyCount = document.getElementById('historyCount');
+
+        // Referencias del Modal Pantalla Completa
+        const fullscreenModal = document.getElementById('fullscreenModal');
+        const fullscreenImage = document.getElementById('fullscreenImage');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+
+        function openFullscreenSaveModal(dataUrl) {
+            if (!dataUrl || !dataUrl.startsWith('data:image')) return;
+            fullscreenImage.src = dataUrl;
+            fullscreenModal.classList.remove('hidden');
+            fullscreenModal.classList.add('flex');
+        }
+
+        function closeFullscreenSaveModal() {
+            fullscreenModal.classList.add('hidden');
+            fullscreenModal.classList.remove('flex');
+        }
+
+        closeModalBtn.addEventListener('click', closeFullscreenSaveModal);
+        fullscreenModal.addEventListener('click', (e) => {
+            if (e.target === fullscreenModal) {
+                closeFullscreenSaveModal();
+            }
+        });
+        fullscreenBtn.addEventListener('click', () => openFullscreenSaveModal(generatedImage.src));
+        generatedImage.addEventListener('click', () => openFullscreenSaveModal(generatedImage.src));
+
+        // --- Descarga mediante renderizado directo en Canvas ---
+        function downloadImageViaCanvas(imgElement, filename = `lumina-ai-${Date.now()}.png`) {
+            if (!imgElement || !imgElement.src || !imgElement.src.startsWith('data:image')) {
+                showMessage('No hay ninguna imagen válida disponible para descargar.', 'error');
+                return;
+            }
+
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = imgElement.naturalWidth || imgElement.width || 1024;
+                canvas.height = imgElement.naturalHeight || imgElement.height || 1024;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
+
+                canvas.toBlob((blob) => {
+                    if (blob) {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.style.display = 'none';
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        setTimeout(() => {
+                            document.body.removeChild(a);
+                            URL.revokeObjectURL(url);
+                        }, 1000);
+                    } else {
+                        const dataUrl = canvas.toDataURL('image/png');
+                        const a = document.createElement('a');
+                        a.href = dataUrl;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                    }
+                }, 'image/png', 1.0);
+            } catch (err) {
+                const a = document.createElement('a');
+                a.href = imgElement.src;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            downloadImageViaCanvas(generatedImage, `lumina-ai-${Date.now()}.png`);
+        });
+
+        // --- Función de descarga directa para historial ---
+        function triggerImageDownload(dataUrl, filename = `lumina-ai-${Date.now()}.png`) {
+            if (!dataUrl || !dataUrl.startsWith('data:image')) {
+                showMessage('No hay ninguna imagen válida disponible.', 'error');
+                return;
+            }
+            const img = new Image();
+            img.onload = () => downloadImageViaCanvas(img, filename);
+            img.src = dataUrl;
+        }
+
+        // --- Funciones de UI y Notificaciones ---
+        function showMessage(text, type = 'error') {
+            const box = document.getElementById('messageBox');
+            const icon = document.getElementById('messageIcon');
+            const msgText = document.getElementById('messageText');
+
+            box.className = 'rounded-xl p-4 text-sm border flex items-start gap-3 transition-all ';
+            if (type === 'error') {
+                box.classList.add('bg-red-950/40', 'border-red-800/60', 'text-red-200');
+                icon.className = 'fa-solid fa-triangle-exclamation text-red-400 mt-0.5';
+            } else {
+                box.classList.add('bg-emerald-950/40', 'border-emerald-800/60', 'text-emerald-200');
+                icon.className = 'fa-solid fa-circle-check text-emerald-400 mt-0.5';
+            }
+
+            msgText.textContent = text;
+            box.classList.remove('hidden');
+        }
+
+        function hideMessage() {
+            document.getElementById('messageBox').classList.add('hidden');
+        }
+
+        // --- Eventos de Interacción ---
+        promptInput.addEventListener('input', () => {
+            if (promptInput.value.trim().length > 0) {
+                clearPromptBtn.classList.remove('hidden');
+            } else {
+                clearPromptBtn.classList.add('hidden');
+            }
+        });
+
+        clearPromptBtn.addEventListener('click', () => {
+            promptInput.value = '';
+            clearPromptBtn.classList.add('hidden');
+            promptInput.focus();
+        });
+
+        randomPromptBtn.addEventListener('click', () => {
+            const random = samplePrompts[Math.floor(Math.random() * samplePrompts.length)];
+            promptInput.value = random;
+            clearPromptBtn.classList.remove('hidden');
+            hideMessage();
+        });
+
+        // Selección de Estilo
+        styleBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                styleBtns.forEach(b => {
+                    b.classList.remove('border-brand-500', 'bg-brand-500/10', 'text-white');
+                    b.classList.add('border-zinc-800', 'bg-dark-900/60', 'text-zinc-400');
+                });
+                btn.classList.remove('border-zinc-800', 'bg-dark-900/60', 'text-zinc-400');
+                btn.classList.add('border-brand-500', 'bg-brand-500/10', 'text-white');
+                state.selectedStyle = btn.dataset.style;
+            });
+        });
+
+        // Selección de Aspecto
+        aspectBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                aspectBtns.forEach(b => {
+                    b.classList.remove('border-brand-500', 'bg-brand-500/10', 'text-white');
+                    b.classList.add('border-zinc-800', 'bg-dark-900/60', 'text-zinc-400');
+                });
+                btn.classList.remove('border-zinc-800', 'bg-dark-900/60', 'text-zinc-400');
+                btn.classList.add('border-brand-500', 'bg-brand-500/10', 'text-white');
+                state.selectedAspect = btn.dataset.aspect;
+            });
+        });
+
+        // Copiar Prompt utilizado
+        copyPromptBtn.addEventListener('click', () => {
+            const textToCopy = usedPromptText.textContent;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            
+            const originalHTML = copyPromptBtn.innerHTML;
+            copyPromptBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> <span>Copiado</span>';
+            setTimeout(() => {
+                copyPromptBtn.innerHTML = originalHTML;
+            }, 2000);
+        });
+
+        // --- Lógica de Subida y Edición de Fotos ---
+        function setReferenceImage(dataUrl, fileName = 'foto-subida.png') {
+            const matches = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+            if (!matches) {
+                showMessage('Formato de imagen no válido.', 'error');
+                return;
+            }
+            state.referenceImage = {
+                mimeType: matches[1],
+                base64: matches[2],
+                name: fileName
+            };
+
+            refImagePreview.src = dataUrl;
+            refImageName.textContent = fileName;
+            uploadDropzone.classList.add('hidden');
+            refImagePreviewContainer.classList.remove('hidden');
+            removeRefImageBtn.classList.remove('hidden');
+            
+            promptInput.placeholder = "Ej: Cambia el fondo a una playa al atardecer, ponle gafas de sol estilo cyberpunk, convierte a dibujo animado...";
+            generateBtnText.textContent = "Editar Foto con IA";
+            hideMessage();
+        }
+
+        function clearReferenceImage() {
+            state.referenceImage = null;
+            imageUploadInput.value = '';
+            refImagePreview.src = '';
+            uploadDropzone.classList.remove('hidden');
+            refImagePreviewContainer.classList.add('hidden');
+            removeRefImageBtn.classList.add('hidden');
+            
+            promptInput.placeholder = "Ej: Un astronauta montando un caballo cibernético en un desierto de neón al atardecer, estilo cinematográfico, 8k...";
+            generateBtnText.textContent = "Generar Imagen";
+        }
+
+        function handleFileUpload(file) {
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showMessage('Por favor selecciona un archivo de imagen válido (PNG, JPG o WEBP).', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                setReferenceImage(e.target.result, file.name);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        uploadDropzone.addEventListener('click', () => imageUploadInput.click());
+        imageUploadInput.addEventListener('change', (e) => handleFileUpload(e.target.files[0]));
+        removeRefImageBtn.addEventListener('click', clearReferenceImage);
+
+        // Arrastrar y soltar (Drag & Drop)
+        uploadDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.add('border-brand-500', 'bg-brand-500/10');
+        });
+        uploadDropzone.addEventListener('dragleave', () => {
+            uploadDropzone.classList.remove('border-brand-500', 'bg-brand-500/10');
+        });
+        uploadDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadDropzone.classList.remove('border-brand-500', 'bg-brand-500/10');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleFileUpload(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Usar resultado generado para seguir editándolo
+        editResultBtn.addEventListener('click', () => {
+            if (generatedImage.src) {
+                setReferenceImage(generatedImage.src, 'creacion-lumina.png');
+                promptInput.value = '';
+                clearPromptBtn.classList.add('hidden');
+                promptInput.focus();
+                showMessage('Imagen cargada en el editor. Escribe qué deseas modificar.', 'success');
+            }
+        });
+
+        // --- Lógica de Llamada a la API con Retroceso Exponencial ---
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error?.message || `Error HTTP ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (error) {
+                    if (attempt === maxRetries) throw error;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        async function generateImage() {
+            const rawPrompt = promptInput.value.trim();
+            if (!rawPrompt) {
+                showMessage(
+                    state.referenceImage 
+                        ? 'Por favor, describe qué cambios quieres hacerle a la foto.' 
+                        : 'Por favor, escribe una descripción para poder crear tu imagen.', 
+                    'error'
+                );
+                promptInput.focus();
+                return;
+            }
+
+            if (state.isGenerating) return;
+
+            hideMessage();
+            state.isGenerating = true;
+            generateBtn.disabled = true;
+            
+            // Actualizar vista a estado de carga
+            emptyState.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            loadingState.classList.add('flex');
+
+            const fullPrompt = rawPrompt + state.selectedStyle;
+            const loadingMessages = state.referenceImage 
+                ? [
+                    "Analizando tu fotografía original...",
+                    "Aplicando las modificaciones solicitadas...",
+                    "Ajustando iluminación, sombras y coherencia...",
+                    "Finalizando edición de alta calidad..."
+                ]
+                : [
+                    "Interpretando tu descripción con IA...",
+                    "Componiendo luces, sombras y detalles...",
+                    "Renderizando texturas en alta definición...",
+                    "Dando los últimos retoques artísticos..."
+                ];
+            let msgIdx = 0;
+            loadingSubtext.textContent = loadingMessages[0];
+            const msgInterval = setInterval(() => {
+                msgIdx = (msgIdx + 1) % loadingMessages.length;
+                loadingSubtext.textContent = loadingMessages[msgIdx];
+            }, 2500);
+
+            try {
+                const apiKey = "";
+
+                let imageUrl = null;
+
+                const parts = [{ text: fullPrompt }];
+                if (state.referenceImage) {
+                    parts.push({
+                        inlineData: {
+                            mimeType: state.referenceImage.mimeType,
+                            data: state.referenceImage.base64
+                        }
+                    });
+                }
+
+                const payload = {
+                    contents: [{
+                        role: 'user',
+                        parts: parts
+                    }],
+                    generationConfig: {
+                        responseModalities: ['IMAGE'],
+                        imageConfig: {
+                            aspectRatio: state.selectedAspect
+                        }
+                    }
+                };
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`;
+
+                const result = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (!part || !part.inlineData?.data) {
+                    throw new Error("La IA no devolvió ninguna imagen.");
+                }
+                const mimeType = part.inlineData.mimeType || 'image/png';
+                imageUrl = `data:${mimeType};base64,${part.inlineData.data}`;
+
+                displayResult(imageUrl, fullPrompt, state.selectedAspect);
+                addToHistory(imageUrl, fullPrompt, state.selectedAspect);
+
+            } catch (error) {
+                showMessage(`No se pudo generar la imagen: ${error.message}`, 'error');
+                if (state.history.length === 0) {
+                    emptyState.classList.remove('hidden');
+                } else {
+                    resultContainer.classList.remove('hidden');
+                }
+            } finally {
+                clearInterval(msgInterval);
+                loadingState.classList.add('hidden');
+                loadingState.classList.remove('flex');
+                state.isGenerating = false;
+                generateBtn.disabled = false;
+            }
+        }
+
+        function displayResult(imageUrl, prompt, aspect) {
+            generatedImage.src = imageUrl;
+            usedPromptText.textContent = prompt;
+            usedAspectBadge.textContent = aspect;
+
+            emptyState.classList.add('hidden');
+            resultContainer.classList.remove('hidden');
+            resultContainer.classList.add('flex');
+        }
+
+        function addToHistory(imageUrl, prompt, aspect) {
+            state.history.unshift({ imageUrl, prompt, aspect });
+            historySection.classList.remove('hidden');
+            historyCount.textContent = `${state.history.length} ${state.history.length === 1 ? 'imagen' : 'imágenes'}`;
+
+            historyGrid.innerHTML = '';
+            state.history.forEach((item, index) => {
+                const thumbWrapper = document.createElement('div');
+                thumbWrapper.className = 'shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 border-zinc-800 hover:border-brand-500 transition-all relative group cursor-pointer';
+                thumbWrapper.innerHTML = `
+                    <img src="${item.imageUrl}" alt="Historial ${index + 1}" class="w-full h-full object-cover" />
+                    <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        <span title="Ver imagen" class="w-7 h-7 rounded-lg bg-dark-900/90 text-white flex items-center justify-center text-xs hover:bg-brand-600 transition-colors">
+                            <i class="fa-solid fa-eye"></i>
+                        </span>
+                        <button type="button" title="Descargar imagen" class="hist-download-btn w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center text-xs hover:bg-brand-500 transition-colors">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
+                    </div>
+                `;
+                thumbWrapper.addEventListener('click', (e) => {
+                    if (e.target.closest('.hist-download-btn')) {
+                        e.stopPropagation();
+                        triggerImageDownload(item.imageUrl, `lumina-ai-${state.history.length - index}.png`);
+                    } else {
+                        displayResult(item.imageUrl, item.prompt, item.aspect);
+                    }
+                });
+                historyGrid.appendChild(thumbWrapper);
+            });
+        }
+
+        // Permitir generar con Ctrl+Enter o Cmd+Enter
+        promptInput.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                generateImage();
+            }
+        });
+
+        generateBtn.addEventListener('click', generateImage);
+    </script>
+</body>
+</html>
